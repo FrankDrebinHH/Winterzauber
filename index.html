@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Winterzauber – Match-3</title>
+  <style>
+    :root {
+      --bg-dark: #061412;
+      --bg-mid: #0d2a26;
+      --gold: #f5cf73;
+      --gold-soft: rgba(245, 207, 115, 0.28);
+      --text: #f5f8f7;
+      --muted: #a9c1ba;
+      --tile-size: 62px;
+      --gap: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      overscroll-behavior: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 50% 0%, #1d5449 0%, var(--bg-mid) 42%, var(--bg-dark) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 604px;
+      background: rgba(7, 22, 19, 0.88);
+      border: 1px solid var(--gold-soft);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 26px 65px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--gold);
+      letter-spacing: 0.03em;
+      text-shadow: 0 2px 12px rgba(245, 207, 115, 0.25);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid var(--gold-soft);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.13);
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    button.active {
+      background: rgba(245, 207, 115, 0.22);
+      border-color: var(--gold);
+      color: #fff6dc;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .stat {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .stat label {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat span {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .star-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(245, 207, 115, 0.16);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .star-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .star-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #d99b38, #ffe49c);
+      transition: width 0.28s ease;
+    }
+
+    .stars-display {
+      letter-spacing: 2px;
+      font-size: 0.95rem;
+    }
+
+    .board-wrap {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, var(--tile-size));
+      gap: var(--gap);
+      padding: 10px;
+      background: linear-gradient(180deg, rgba(4, 15, 13, 0.94), rgba(7, 25, 22, 0.94));
+      border: 2px solid var(--gold-soft);
+      border-radius: 16px;
+      touch-action: none;
+      box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.55);
+      max-width: 100%;
+    }
+
+    .board.shake {
+      animation: boardShake 0.28s ease;
+    }
+
+    .board.shake-heavy {
+      animation: boardShakeHeavy 0.4s ease;
+    }
+
+    @keyframes boardShake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-4px, 2px); }
+      50% { transform: translate(4px, -2px); }
+      75% { transform: translate(-2px, -1px); }
+    }
+
+    @keyframes boardShakeHeavy {
+      0%, 100% { transform: translate(0, 0); }
+      15% { transform: translate(-7px, 4px); }
+      30% { transform: translate(7px, -5px); }
+      45% { transform: translate(-6px, -3px); }
+      60% { transform: translate(6px, 4px); }
+      75% { transform: translate(-4px, 2px); }
+      90% { transform: translate(3px, -2px); }
+    }
+
+    .cell {
+      width: var(--tile-size);
+      height: var(--tile-size);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .cell.ice {
+      box-shadow: inset 0 0 0 2px rgba(166, 238, 255, 0.85), inset 0 0 16px rgba(120, 215, 255, 0.48);
+      background: rgba(130, 215, 255, 0.15);
+    }
+
+    .cell.selected {
+      outline: 2px solid var(--gold);
+      transform: scale(1.06);
+      z-index: 2;
+    }
+
+    .cell.hint {
+      animation: pulseHint 0.9s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulseHint {
+      from { box-shadow: 0 0 0 0 rgba(245, 207, 115, 0.78); }
+      to { box-shadow: 0 0 0 6px rgba(245, 207, 115, 0); }
+    }
+
+    .piece {
+      width: 90%;
+      height: 90%;
+      pointer-events: none;
+      filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.5));
+    }
+
+    .badge-special {
+      position: absolute;
+      bottom: 2px;
+      right: 4px;
+      font-size: 0.7rem;
+      font-weight: 900;
+      color: #15211c;
+      background: linear-gradient(135deg, #ffe399, #d99b38);
+      border-radius: 6px;
+      padding: 0 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .combo-banner {
+      position: fixed;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.7);
+      background: linear-gradient(135deg, #ffe299, #c98a2e);
+      color: #14221d;
+      font-weight: 900;
+      font-size: 1.45rem;
+      padding: 10px 24px;
+      border-radius: 999px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    .combo-banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+
+    .msg {
+      text-align: center;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      min-height: 1.2em;
+    }
+
+    @media (max-width: 560px) {
+      :root {
+        --gap: 4px;
+        --tile-size: calc((100vw - 88px) / 8);
+      }
+      body {
+        padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom)) 8px;
+      }
+      .app {
+        padding: 12px;
+        border-radius: 18px;
+      }
+      .board {
+        padding: 6px;
+      }
+      .hud {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snowCanvas"></canvas>
+  <div id="comboBanner" class="combo-banner">3ER-STREAK!</div>
+
+  <div class="app">
+    <header>
+      <h1>❄️ Winterzauber</h1>
+      <div class="controls">
+        <button id="sfxBtn" class="active" type="button">SFX An</button>
+        <button id="snowBtn" class="active" type="button">Schnee An</button>
+        <button id="hintBtn" type="button">Tipp</button>
+        <button id="resetBtn" type="button">Neu</button>
+      </div>
+    </header>
+
+    <div class="hud">
+      <div class="stat"><label>Level</label><span id="levelVal">1</span></div>
+      <div class="stat"><label>Züge</label><span id="movesVal">22</span></div>
+      <div class="stat"><label>Punkte</label><span id="scoreVal">0</span></div>
+      <div class="stat"><label>Eis</label><span id="iceVal">0</span></div>
+    </div>
+
+    <div class="star-row">
+      <span id="starsDisplay" class="stars-display">☆☆☆</span>
+      <div class="star-track"><div id="starFill" class="star-fill"></div></div>
+      <span id="starTarget">Ziel: 1200</span>
+    </div>
+
+    <div class="board-wrap">
+      <div id="board" class="board"></div>
+    </div>
+
+    <div id="msg" class="msg">Ziehe oder klicke zwei Nachbar-Symbole. Keine Hintergrundmusik – nur SFX &amp; Schnee.</div>
+  </div>
+
+  <script>
+    (() => {
+      const SIZE = 8;
+      const TYPES = 6;
+
+      // 6 detaillierte Weihnachts-SVG-Symbole mit Verläufen, Glanzlichtern und Konturen
+      const SVG_ICONS = [
+        // 0: Tannenbaum
+        `<svg viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="treeG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#4ce098"/><stop offset="55%" stop-color="#1f9960"/><stop offset="100%" stop-color="#0d5736"/>
+            </linearGradient>
+            <linearGradient id="trunkG" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#a8683c"/><stop offset="100%" stop-color="#5c3318"/>
+            </linearGradient>
+          </defs>
+          <rect x="27" y="51" width="10" height="9" rx="2" fill="url(#trunkG)"/>
+          <path d="M32 6 L13 31 H22 L9 51 H55 L42 31 H51 Z" fill="url(#treeG)" stroke="#b6f7d6" stroke-width="1.2" stroke-linejoin="round"/>
+          <circle cx="32" cy="22" r="2.6" fill="#ffe484"/><circle cx="24" cy="37" r="2.5" fill="#ff6b7a"/><circle cx="40" cy="39" r="2.5" fill="#7be3ff"/><circle cx="29" cy="45" r="2.4" fill="#ffd466"/>
+          <polygon points="32,3 34.4,8.5 40.3,9 35.8,12.9 37.2,18.7 32,15.6 26.8,18.7 28.2,12.9 23.7,9 29.6,8.5" fill="#ffe58f"/>
+        </svg>`,
+        // 1: Kristall-Schneeflocke
+        `<svg viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="snowG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#b8f1ff"/><stop offset="100%" stop-color="#48b5e8"/>
+            </linearGradient>
+          </defs>
+          <g stroke="url(#snowG)" stroke-width="4.2" stroke-linecap="round" fill="none">
+            <line x1="32" y1="6" x2="32" y2="58"/><line x1="9.5" y1="19" x2="54.5" y2="45"/><line x1="54.5" y1="19" x2="9.5" y2="45"/>
+            <path d="M25 13 L32 20 L39 13 M25 51 L32 44 L39 51"/>
+            <path d="M14 28 L22 26 L19 18 M50 36 L42 38 L45 46"/>
+            <path d="M50 28 L42 26 L45 18 M14 36 L22 38 L19 46"/>
+          </g>
+          <circle cx="32" cy="32" r="5.5" fill="#e6fbff" stroke="#5ec8f5" stroke-width="2"/>
+        </svg>`,
+        // 2: Christbaumkugel
+        `<svg viewBox="0 0 64 64">
+          <defs>
+            <radialGradient id="ornG" cx="32%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#ff9aa6"/><stop offset="35%" stop-color="#e33649"/><stop offset="100%" stop-color="#6e0d1c"/>
+            </radialGradient>
+            <linearGradient id="capG" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#fff0b3"/><stop offset="50%" stop-color="#e0a938"/><stop offset="100%" stop-color="#8c5c12"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="36" r="21.5" fill="url(#ornG)" stroke="#ffccd2" stroke-width="1"/>
+          <path d="M15 34 Q32 44 49 34" fill="none" stroke="#ffd875" stroke-width="3" stroke-dasharray="5 4" opacity="0.85"/>
+          <ellipse cx="23" cy="25" rx="6.5" ry="4" transform="rotate(-28 23 25)" fill="rgba(255,255,255,0.65)"/>
+          <rect x="26" y="7" width="12" height="8" rx="2" fill="url(#capG)"/>
+          <circle cx="32" cy="5.5" r="3" fill="none" stroke="#f5cf73" stroke-width="2"/>
+        </svg>`,
+        // 3: Geschenk
+        `<svg viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="boxG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#5ab2ff"/><stop offset="100%" stop-color="#1956b3"/>
+            </linearGradient>
+            <linearGradient id="ribG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff0ad"/><stop offset="100%" stop-color="#cf8d27"/>
+            </linearGradient>
+          </defs>
+          <rect x="10" y="23" width="44" height="33" rx="6" fill="url(#boxG)"/>
+          <rect x="8" y="17" width="48" height="10" rx="4" fill="#77c2ff"/>
+          <rect x="28" y="17" width="8" height="39" fill="url(#ribG)"/>
+          <path d="M32 17 C22 7 13 11 19 17 Z M32 17 C42 7 51 11 45 17 Z" fill="url(#ribG)"/>
+          <circle cx="32" cy="17" r="4" fill="#ffe694"/>
+        </svg>`,
+        // 4: Lebkuchen-Stern
+        `<svg viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="gingG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f0a85b"/><stop offset="65%" stop-color="#c47431"/><stop offset="100%" stop-color="#7a3e12"/>
+            </linearGradient>
+          </defs>
+          <polygon points="3
